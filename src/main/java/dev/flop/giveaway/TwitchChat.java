@@ -83,7 +83,7 @@ public final class TwitchChat extends WsClient {
                         || badges.contains("subscriber/") || badges.contains("founder/")
                         || badges.contains("broadcaster/") || badges.contains("moderator/")
                         || badges.contains("vip/");
-                Giveaway.onChat("tw:" + uid, display, msg, supporter);
+                Giveaway.onChat("tw:" + uid, display, login, msg, supporter);
             }
             case "ROOMSTATE", "366" -> {
                 if (!connected) Giveaway.feed("Twitch chat connected: #" + channel, 0xFF9146FF);

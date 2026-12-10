@@ -149,10 +149,8 @@ public final class GiveawayScreen extends Screen {
         // hint
         Ui.text(c, "Chat", ix, y + 78, Ui.FAINT);
         int hx = ix + textRenderer.getWidth("Chat ");
-        Ui.text(c, "!<IGN>", hx, y + 78, Ui.accent());
-        int bx2 = hx + textRenderer.getWidth("!<IGN> ");
-        Ui.text(c, "· Bedrock", bx2, y + 78, Ui.FAINT);
-        Ui.text(c, "!.<name>", bx2 + textRenderer.getWidth("· Bedrock "), y + 78, Ui.accent());
+        Ui.text(c, "!flop", hx, y + 78, Ui.accent());
+        Ui.text(c, "to enter · or !flop <IGN>", hx + textRenderer.getWidth("!flop "), y + 78, Ui.FAINT);
 
         // main action
         int by = y + 92, bh = 18;
@@ -229,7 +227,7 @@ public final class GiveawayScreen extends Screen {
         row = y + 77;
         if (row + 12 < y + h) {
             Ui.toggle(c, ix, row, cfg.donationEntries);
-            Ui.text(c, "Donation msgs with !<IGN> enter too", ix + 24, row + 1, Ui.MUTED);
+            Ui.text(c, "Donation msgs with !flop enter too", ix + 24, row + 1, Ui.MUTED);
             btns.add(new Btn(ix, row - 2, iw, 14, () -> cfg.donationEntries = !cfg.donationEntries));
         }
     }
@@ -270,7 +268,7 @@ public final class GiveawayScreen extends Screen {
         int visible = Math.max(1, (bottom - top) / rowH);
         scroll = Math.max(0, Math.min(scroll, Math.max(0, list.size() - visible)));
         if (list.isEmpty()) {
-            Ui.center(c, st == Giveaway.State.RUNNING ? "Waiting for !<IGN> in chat..." : "Start a giveaway to collect entries",
+            Ui.center(c, st == Giveaway.State.RUNNING ? "Waiting for !flop in chat..." : "Start a giveaway to collect entries",
                     ix + iw / 2, top + (bottom - top) / 2 - 4, Ui.FAINT);
         }
         for (int i = 0; i < visible && i + scroll < list.size(); i++) {

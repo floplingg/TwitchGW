@@ -42,7 +42,7 @@ public final class Hud {
                 bottom = "+ " + Giveaway.lastJoin + " entered";
                 bc = acc;
             } else {
-                bottom = "Type !<IGN> in chat";
+                bottom = "Type !flop in chat";
                 bc = Ui.MUTED;
             }
             Ui.text(c, Ui.fit(bottom, w - 70), x + 10, y + 48, bc);

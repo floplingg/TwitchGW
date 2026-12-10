@@ -3,7 +3,7 @@
   "id": "flopgiveaway",
   "version": "${version}",
   "name": "Flop Twitch Giveaway",
-  "description": "On-stream DonutSMP giveaways from Twitch chat (!<IGN>), with countdown HUD and spinning wheel.",
+  "description": "On-stream DonutSMP giveaways from Twitch chat (!flop), with countdown HUD and spinning wheel.",
   "authors": ["Tony"],
   "license": "All-Rights-Reserved",
   "environment": "client",

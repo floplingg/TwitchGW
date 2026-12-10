@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Streamlabs Socket API (socket.io v2 over a raw websocket).
- * Gets donations, subs, follows, bits and raids. Donation messages containing !<IGN> can enter.
+ * Gets donations, subs, follows, bits and raids. Donation messages containing !flop can enter.
  * Token: streamlabs.com > Settings > API Settings > API Tokens > "Your Socket API Token".
  */
 public final class StreamlabsSocket extends WsClient {

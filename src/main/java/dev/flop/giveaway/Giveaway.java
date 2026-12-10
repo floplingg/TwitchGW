@@ -30,12 +30,11 @@ public final class Giveaway {
     private static final Pattern IGN = Pattern.compile("^[A-Za-z0-9_]{3,16}$");
     /** Bedrock (Geyser/Floodgate) names: "." + gamertag, spaces become underscores. */
     private static final Pattern BEDROCK = Pattern.compile("^\\.[A-Za-z0-9_]{1,16}$");
-    private static final Pattern IGN_IN_TEXT = Pattern.compile("!<?(\\.?[A-Za-z0-9_]{1,16})>?");
-    /** Common bot commands that should never count as a name. */
-    private static final Set<String> COMMANDS = Set.of(
-            "discord", "socials", "uptime", "commands", "help", "lurk", "unlurk", "followage",
-            "watchtime", "points", "so", "shoutout", "giveaway", "enter", "join", "rules", "ip",
-            "server", "song", "sr", "specs", "mods", "pack", "age", "tiktok", "youtube", "prime");
+    /** Twitch usernames: entered as-is when a viewer types plain !flop. */
+    private static final Pattern TWITCH = Pattern.compile("^[A-Za-z0-9_]{3,25}$");
+    /** The chat command viewers type to enter. */
+    public static final String COMMAND = "!flop";
+    private static final Pattern COMMAND_IN_TEXT = Pattern.compile("(?i)!flop(?![A-Za-z0-9_])");
 
     public static volatile State state = State.IDLE;
     public static volatile String prize = "";
@@ -102,22 +101,29 @@ public final class Giveaway {
 
     // ---------------------------------------------------------------- entries
 
-    /** Twitch chat message: must start with !<IGN>. */
-    public static void onChat(String userKey, String viewer, String message, boolean supporter) {
+    /**
+     * Twitch chat. "!flop" enters with the viewer's Twitch name.
+     * "!flop Steve" or "!flop .Gamertag" enters with a different Java / Bedrock name.
+     */
+    public static void onChat(String userKey, String viewer, String login, String message, boolean supporter) {
         if (state != State.RUNNING || message == null) return;
         String m = message.trim();
-        if (!m.startsWith("!")) return;
-        String rest = m.substring(1).replace("<", "").replace(">", "").trim();
-        String tok;
-        if (rest.startsWith(".")) {
-            tok = bedrockName(rest.substring(1));
-            if (tok == null) return;
-        } else {
-            int sp = rest.indexOf(' ');
-            tok = sp >= 0 ? rest.substring(0, sp) : rest;
-            if (tok.isEmpty() || COMMANDS.contains(tok.toLowerCase(Locale.ROOT))) return;
-        }
-        report(tryEnter(userKey, viewer, tok, supporter, "Twitch"), viewer, tok);
+        if (!m.regionMatches(true, 0, COMMAND, 0, COMMAND.length())) return;
+        String after = m.substring(COMMAND.length());
+        if (!after.isEmpty() && !Character.isWhitespace(after.charAt(0))) return; // e.g. "!flopping"
+        String fallback = TWITCH.matcher(viewer).matches() ? viewer : login;
+        String name = nameAfterCommand(after, fallback);
+        if (name == null) return;
+        report(tryEnter(userKey, viewer, name, supporter, "Twitch"), viewer, name);
+    }
+
+    /** Text after "!flop": empty -> fallback name, ".x" -> Bedrock name, otherwise the first word. */
+    static String nameAfterCommand(String after, String fallback) {
+        String rest = after.replace("<", "").replace(">", "").trim();
+        if (rest.isEmpty()) return fallback;
+        if (rest.startsWith(".")) return bedrockName(rest.substring(1));
+        int sp = rest.indexOf(' ');
+        return sp >= 0 ? rest.substring(0, sp) : rest;
     }
 
     /**
@@ -133,12 +139,14 @@ public final class Giveaway {
         return "." + (sp > 0 ? clean.substring(0, sp) : clean);
     }
 
-    /** Streamlabs donation: the message may contain !<IGN> anywhere. */
+    /** Streamlabs donation: the message may contain !flop (optionally followed by a name) anywhere. */
     public static void onDonation(String donor, String message) {
         if (state != State.RUNNING || message == null || !Config.get().donationEntries) return;
-        Matcher mt = IGN_IN_TEXT.matcher(message);
+        Matcher mt = COMMAND_IN_TEXT.matcher(message);
         if (!mt.find()) return;
-        String ign = mt.group(1);
+        String fallback = donor.trim().replaceAll("[^A-Za-z0-9_]", "_");
+        String ign = nameAfterCommand(message.substring(mt.end()), fallback);
+        if (ign == null) return;
         report(tryEnter("sl:" + donor, donor, ign, true, "Donation"), donor, ign);
     }
 
@@ -156,7 +164,8 @@ public final class Giveaway {
 
     public static synchronized Result tryEnter(String userKey, String viewer, String ign, boolean supporter, String source) {
         if (state != State.RUNNING || System.currentTimeMillis() >= endAt) return Result.CLOSED;
-        if (ign == null || !(IGN.matcher(ign).matches() || BEDROCK.matcher(ign).matches())) return Result.BAD_NAME;
+        if (ign == null || !(IGN.matcher(ign).matches() || BEDROCK.matcher(ign).matches()
+                || TWITCH.matcher(ign).matches())) return Result.BAD_NAME;
         if (Config.get().subsOnly && !supporter) return Result.SUBS_ONLY;
         String uk = userKey.toLowerCase(Locale.ROOT);
         String nk = key(ign);
