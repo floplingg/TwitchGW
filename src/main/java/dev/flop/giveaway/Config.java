@@ -22,6 +22,8 @@ public final class Config {
     public String streamlabsToken = "";
     public String prize = "25M";
     public int durationSec = 300;
+    /** false = timed giveaway, true = raffle (no timer, ends when you press Roll). */
+    public boolean raffle = false;
     public int winners = 1;
     public boolean subsOnly = false;
     public boolean donationEntries = true;

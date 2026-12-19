@@ -40,6 +40,8 @@ public final class Giveaway {
     public static volatile String prize = "";
     public static volatile int winnersWanted = 1;
     public static volatile long startAt, endAt;
+    /** Raffle: open until the host presses Roll. */
+    public static volatile boolean raffle;
 
     public static final List<Entry> entries = new CopyOnWriteArrayList<>();
     /** viewer -> their current entry */
@@ -62,14 +64,16 @@ public final class Giveaway {
         nameOwner.clear();
         prize = c.prize.isBlank() ? "Giveaway" : c.prize.trim();
         winnersWanted = c.winners;
+        raffle = c.raffle;
         startAt = System.currentTimeMillis();
-        endAt = startAt + c.durationSec * 1000L;
+        endAt = raffle ? Long.MAX_VALUE : startAt + c.durationSec * 1000L;
         draw = null;
         lastSecond = -1;
         state = State.RUNNING;
-        feed("Giveaway started: " + prize, c.accent);
+        feed((raffle ? "Raffle open: " : "Giveaway started: ") + prize, c.accent);
     }
 
+    /** Timed: end early. Raffle: close entries and roll. */
     public static synchronized void endNow() {
         if (state == State.RUNNING) endAt = System.currentTimeMillis();
     }
@@ -216,7 +220,7 @@ public final class Giveaway {
         long now = System.currentTimeMillis();
         if (state == State.RUNNING) {
             long left = endAt - now;
-            int sec = (int) Math.ceil(left / 1000.0);
+            int sec = raffle ? -1 : (int) Math.ceil(left / 1000.0);
             if (sec != lastSecond && sec > 0 && sec <= 5) Sounds.tick(1.2f + (5 - sec) * 0.1f);
             lastSecond = sec;
             if (left <= 0) beginDraw(client);
