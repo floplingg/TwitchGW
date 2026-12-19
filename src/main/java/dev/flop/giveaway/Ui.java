@@ -1,8 +1,8 @@
 package dev.flop.giveaway;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.joml.Matrix3x2fStack;
 
 /** Rounded, flat drawing helpers in the Flop Visuals style. */
@@ -17,11 +17,11 @@ public final class Ui {
     public static final int MUTED = 0xFF8A8F98;
     public static final int FAINT = 0xFF5A5F6A;
 
-    public static TextRenderer tr() { return MinecraftClient.getInstance().textRenderer; }
+    public static Font tr() { return Minecraft.getInstance().font; }
     public static int accent() { return Config.get().accent; }
 
     /** Filled rounded rectangle, scanline corners. */
-    public static void round(DrawContext c, int x, int y, int w, int h, int r, int color) {
+    public static void round(GuiGraphicsExtractor c, int x, int y, int w, int h, int r, int color) {
         if (w <= 0 || h <= 0) return;
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
         for (int i = 0; i < r; i++) {
@@ -34,12 +34,12 @@ public final class Ui {
     }
 
     /** Rounded rect with a 1px border. */
-    public static void card(DrawContext c, int x, int y, int w, int h, int r, int fill, int border) {
+    public static void card(GuiGraphicsExtractor c, int x, int y, int w, int h, int r, int fill, int border) {
         round(c, x, y, w, h, r, border);
         round(c, x + 1, y + 1, w - 2, h - 2, Math.max(0, r - 1), fill);
     }
 
-    public static void circle(DrawContext c, int cx, int cy, int r, int color) {
+    public static void circle(GuiGraphicsExtractor c, int cx, int cy, int r, int color) {
         for (int y = -r; y < r; y++) {
             double fy = y + 0.5;
             int half = (int) Math.round(Math.sqrt(r * r - fy * fy));
@@ -47,46 +47,46 @@ public final class Ui {
         }
     }
 
-    public static void text(DrawContext c, String s, int x, int y, int color) {
-        c.drawText(tr(), s, x, y, color, false);
+    public static void text(GuiGraphicsExtractor c, String s, int x, int y, int color) {
+        c.text(tr(), s, x, y, color, false);
     }
 
-    public static void shadow(DrawContext c, String s, int x, int y, int color) {
-        c.drawText(tr(), s, x, y, color, true);
+    public static void shadow(GuiGraphicsExtractor c, String s, int x, int y, int color) {
+        c.text(tr(), s, x, y, color, true);
     }
 
-    public static void center(DrawContext c, String s, int cx, int y, int color) {
-        c.drawText(tr(), s, cx - tr().getWidth(s) / 2, y, color, false);
+    public static void center(GuiGraphicsExtractor c, String s, int cx, int y, int color) {
+        c.text(tr(), s, cx - tr().width(s) / 2, y, color, false);
     }
 
-    public static void right(DrawContext c, String s, int rx, int y, int color) {
-        c.drawText(tr(), s, rx - tr().getWidth(s), y, color, false);
+    public static void right(GuiGraphicsExtractor c, String s, int rx, int y, int color) {
+        c.text(tr(), s, rx - tr().width(s), y, color, false);
     }
 
-    public static void scaled(DrawContext c, String s, float x, float y, float scale, int color, boolean shadow) {
-        Matrix3x2fStack m = c.getMatrices();
+    public static void scaled(GuiGraphicsExtractor c, String s, float x, float y, float scale, int color, boolean shadow) {
+        Matrix3x2fStack m = c.pose();
         m.pushMatrix();
         m.translate(x, y);
         m.scale(scale, scale);
-        c.drawText(tr(), s, 0, 0, color, shadow);
+        c.text(tr(), s, 0, 0, color, shadow);
         m.popMatrix();
     }
 
-    public static void scaledCenter(DrawContext c, String s, float cx, float y, float scale, int color, boolean shadow) {
-        scaled(c, s, cx - tr().getWidth(s) * scale / 2f, y, scale, color, shadow);
+    public static void scaledCenter(GuiGraphicsExtractor c, String s, float cx, float y, float scale, int color, boolean shadow) {
+        scaled(c, s, cx - tr().width(s) * scale / 2f, y, scale, color, shadow);
     }
 
     public static String fit(String s, int w) {
-        if (tr().getWidth(s) <= w) return s;
-        return tr().trimToWidth(s, Math.max(0, w - tr().getWidth("..."))) + "...";
+        if (tr().width(s) <= w) return s;
+        return tr().plainSubstrByWidth(s, Math.max(0, w - tr().width("..."))) + "...";
     }
 
-    public static void toggle(DrawContext c, int x, int y, boolean on) {
+    public static void toggle(GuiGraphicsExtractor c, int x, int y, boolean on) {
         round(c, x, y, 18, 10, 5, on ? accent() : 0x33FFFFFF);
         round(c, on ? x + 9 : x + 1, y + 1, 8, 8, 4, 0xFFFFFFFF);
     }
 
-    public static void dot(DrawContext c, int x, int y, int color) {
+    public static void dot(GuiGraphicsExtractor c, int x, int y, int color) {
         round(c, x, y, 6, 6, 3, color);
     }
 

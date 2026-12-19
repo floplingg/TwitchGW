@@ -1,4 +1,6 @@
-# Flop Twitch Giveaway (Fabric 1.21.11, client-side)
+# Flop Twitch Giveaway (Fabric, Minecraft 26.3, client-side)
+
+This branch (`mc-26.3`) is the Minecraft 26.3 version. The 1.21.11 version is on `main`.
 
 On-stream DonutSMP giveaways from Twitch chat. Viewers type `!flop` to enter with their Twitch name. If their Minecraft name is different: `!flop Steve` (Java) or `!flop .Gamertag` (Bedrock). One entry per viewer and one per name.
 
@@ -11,6 +13,7 @@ Or locally: `./gradlew build` -> `build/libs/flop-twitch-giveaway-1.0.0.jar`. Ne
 - **Connections**: type your Twitch channel name -> Connect. No login needed (read-only chat).
 - **Streamlabs** (optional): Edit -> paste your *Socket API token* (streamlabs.com -> Settings -> API Settings -> API Tokens) -> Connect.
   Shows donations/subs/bits/raids in the activity feed; donations whose message contains `!flop` can enter too (toggle).
+- **Mode**: Timer (countdown, rolls automatically) or Raffle (no timer: entries stay open until you press **Roll**).
 - **Giveaway**: set Prize, Duration (+/- or 1m/3m/5m/10m), Winners (1-20), Subs only -> Start.
 - Countdown card shows on your HUD (top centre) with entries + live "+ Name entered". Last 5 seconds tick.
 - When time runs out the wheel opens and spins; with several winners it spins once per winner.

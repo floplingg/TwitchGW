@@ -1,6 +1,6 @@
 package dev.flop.giveaway;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 import java.security.SecureRandom;
 import java.util.*;
@@ -216,7 +216,7 @@ public final class Giveaway {
 
     // ---------------------------------------------------------------- tick
 
-    public static void tick(MinecraftClient client) {
+    public static void tick(Minecraft client) {
         long now = System.currentTimeMillis();
         if (state == State.RUNNING) {
             long left = endAt - now;
@@ -245,7 +245,7 @@ public final class Giveaway {
         }
     }
 
-    private static synchronized void beginDraw(MinecraftClient client) {
+    private static synchronized void beginDraw(Minecraft client) {
         if (entries.isEmpty()) {
             state = State.DONE;
             draw = null;
@@ -256,7 +256,7 @@ public final class Giveaway {
         d.spin(System.currentTimeMillis());
         draw = d;
         state = State.DRAWING;
-        client.setScreen(new WheelScreen());
+        client.gui.setScreen(new WheelScreen());
     }
 
     // ---------------------------------------------------------------- wheel draw

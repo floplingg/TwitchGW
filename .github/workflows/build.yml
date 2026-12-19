@@ -12,13 +12,6 @@ jobs:
           distribution: temurin
           java-version: 25
       - run: chmod +x gradlew
-      - name: Probe API
-        if: hashFiles('tools/probe.sh') != ''
-        run: |
-          set +e
-          ./gradlew --no-daemon compileJava 2>&1 | grep -E "error:|FAIL|What went wrong|Could not" | head -20
-          bash tools/probe.sh
-          exit 0
       - run: ./gradlew build --no-daemon
       - uses: actions/upload-artifact@v4
         with:

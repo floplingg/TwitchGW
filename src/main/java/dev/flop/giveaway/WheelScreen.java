@@ -1,9 +1,10 @@
 package dev.flop.giveaway;
 
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.input.MouseButtonEvent;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayList;
@@ -20,18 +21,18 @@ public final class WheelScreen extends Screen {
     private long lastTickSound;
     private long copiedAt;
 
-    public WheelScreen() { super(Text.literal("Giveaway Wheel")); }
+    public WheelScreen() { super(Component.literal("Giveaway Wheel")); }
 
-    @Override public boolean shouldPause() { return false; }
+    @Override public boolean isPauseScreen() { return false; }
 
     @Override
-    public void renderBackground(DrawContext c, int mx, int my, float delta) {
+    public void extractBackground(GuiGraphicsExtractor c, int mx, int my, float delta) {
         c.fill(0, 0, width, height, 0xB8070910);
     }
 
     @Override
-    public void render(DrawContext c, int mx, int my, float delta) {
-        super.render(c, mx, my, delta);
+    public void extractRenderState(GuiGraphicsExtractor c, int mx, int my, float delta) {
+        super.extractRenderState(c, mx, my, delta);
         btns.clear();
         Giveaway.Draw d = Giveaway.draw;
         long now = System.currentTimeMillis();
@@ -39,7 +40,7 @@ public final class WheelScreen extends Screen {
 
         // title
         Ui.scaledCenter(c, Giveaway.prize.toUpperCase(), width / 2f, 10, 1.6f, Ui.TEXT, true);
-        String sub = "GIVEAWAY  ·  " + Giveaway.entries.size() + " entries";
+        String sub = (Giveaway.raffle ? "RAFFLE" : "GIVEAWAY") + "  ·  " + Giveaway.entries.size() + " entries";
         if (d != null) sub += "  ·  winner " + Math.min(Giveaway.winnersWanted, d.winners.size() + (d.phase == Giveaway.Draw.Phase.SPINNING ? 1 : 0))
                 + " of " + Giveaway.winnersWanted;
         Ui.center(c, sub, width / 2, 27, acc);
@@ -83,7 +84,7 @@ public final class WheelScreen extends Screen {
         }
 
         // overlays go on a new layer so they cover the wheel's slice labels
-        c.createNewRootLayer();
+        c.nextStratum();
 
         if (d.phase == Giveaway.Draw.Phase.REVEAL && d.current != null) {
             float t = Math.min(1f, (now - d.phaseAt) / 250f);
@@ -104,10 +105,10 @@ public final class WheelScreen extends Screen {
             button(c, bx + bw + gap, by, bw, now - copiedAt < 1500 ? "Copied!" : "Copy names", false, true, mx, my, () -> {
                 StringBuilder sb = new StringBuilder();
                 for (Giveaway.Entry e : d.winners) { if (sb.length() > 0) sb.append(", "); sb.append(e.ign()); }
-                client.keyboard.setClipboard(sb.toString());
+                minecraft.keyboardHandler.setClipboard(sb.toString());
                 copiedAt = System.currentTimeMillis();
             });
-            button(c, bx + (bw + gap) * 2, by, bw, "Done", true, true, mx, my, this::close);
+            button(c, bx + (bw + gap) * 2, by, bw, "Done", true, true, mx, my, this::onClose);
         } else {
             Ui.center(c, d.phase == Giveaway.Draw.Phase.SPINNING ? "Spinning..." : "", cx, by + 4, Ui.FAINT);
         }
@@ -115,7 +116,7 @@ public final class WheelScreen extends Screen {
 
     // ------------------------------------------------------------------ wheel
 
-    private void drawWheel(DrawContext c, int cx, int cy, int R, Giveaway.Draw d, double rot, int highlight, float pulse) {
+    private void drawWheel(GuiGraphicsExtractor c, int cx, int cy, int R, Giveaway.Draw d, double rot, int highlight, float pulse) {
         List<Giveaway.Entry> slices = d.slices;
         int n = slices.size();
         double seg = Giveaway.TAU / n;
@@ -168,7 +169,7 @@ public final class WheelScreen extends Screen {
 
         // names along each slice
         if (n <= Giveaway.MAX_SLICES) {
-            Matrix3x2fStack m = c.getMatrices();
+            Matrix3x2fStack m = c.pose();
             int maxW = R - hubR - 12;
             float scale = n <= 8 ? 1f : n <= 16 ? 0.85f : 0.7f;
             for (int i = 0; i < n; i++) {
@@ -180,14 +181,14 @@ public final class WheelScreen extends Screen {
                 m.scale(scale, scale);
                 String name = Ui.fit(slices.get(i).ign(), (int) (maxW / scale));
                 int col = highlight < 0 || i == highlight ? 0xFFFFFFFF : 0x88FFFFFF;
-                c.drawText(textRenderer, name, 0, 0, col, true);
+                c.text(font, name, 0, 0, col, true);
                 m.popMatrix();
             }
         }
         Ui.center(c, "FLOP", cx, cy - 4, acc);
     }
 
-    private void drawPointer(DrawContext c, int cx, int tipY, int color) {
+    private void drawPointer(GuiGraphicsExtractor c, int cx, int tipY, int color) {
         // downward triangle with tip at tipY+12
         for (int i = 0; i < 14; i++) {
             int hw = 9 - i * 9 / 14;
@@ -201,7 +202,7 @@ public final class WheelScreen extends Screen {
 
     // ------------------------------------------------------------------ ui
 
-    private void button(DrawContext c, int x, int y, int w, String label, boolean primary, boolean enabled, int mx, int my, Runnable r) {
+    private void button(GuiGraphicsExtractor c, int x, int y, int w, String label, boolean primary, boolean enabled, int mx, int my, Runnable r) {
         int h = 16;
         boolean hov = enabled && mx >= x && mx < x + w && my >= y && my < y + h;
         int acc = Ui.accent();
@@ -211,13 +212,13 @@ public final class WheelScreen extends Screen {
         if (enabled) btns.add(new Btn(x, y, w, h, r));
     }
 
-    private void closeButton(DrawContext c, int mx, int my, int x, int y) {
-        button(c, x, y, 60, "Close", true, true, mx, my, this::close);
+    private void closeButton(GuiGraphicsExtractor c, int mx, int my, int x, int y) {
+        button(c, x, y, 60, "Close", true, true, mx, my, this::onClose);
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
-        if (click.button() == 0) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             for (Btn b : btns) {
                 if (b.hit(click.x(), click.y())) {
                     Sounds.click();

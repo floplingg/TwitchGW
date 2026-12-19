@@ -1,10 +1,11 @@
 package dev.flop.giveaway;
 
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.input.MouseButtonEvent;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +19,7 @@ public final class GiveawayScreen extends Screen {
     }
 
     private final List<Btn> btns = new ArrayList<>();
-    private TextFieldWidget prizeField, channelField, tokenField;
+    private EditBox prizeField, channelField, tokenField;
     private boolean editingToken;
     private int scroll;
 
@@ -26,7 +27,7 @@ public final class GiveawayScreen extends Screen {
     private int px, py, pw, ph, lx, lw, rx, rw, c1y, c2y;
     private static final int C1H = 118, C2H = 96;
 
-    public GiveawayScreen() { super(Text.literal("Flop Giveaway")); }
+    public GiveawayScreen() { super(Component.literal("Flop Giveaway")); }
 
     private void layout() {
         pw = Math.min(width - 12, 460);
@@ -48,27 +49,27 @@ public final class GiveawayScreen extends Screen {
         int ix = lx + 10, iw = lw - 20;
 
         prizeField = field(ix + 52, c1y + 20, iw - 52, 32, cfg.prize);
-        prizeField.setChangedListener(s -> Config.get().prize = s);
+        prizeField.setResponder(s -> Config.get().prize = s);
 
         channelField = field(ix + 64, c2y + 20, iw - 64 - 62, 40, cfg.twitchChannel);
-        channelField.setChangedListener(s -> Config.get().twitchChannel = s);
+        channelField.setResponder(s -> Config.get().twitchChannel = s);
 
         tokenField = field(ix + 64, c2y + 48, iw - 64 - 62 - 0, 400, cfg.streamlabsToken);
-        tokenField.setChangedListener(s -> Config.get().streamlabsToken = s);
+        tokenField.setResponder(s -> Config.get().streamlabsToken = s);
         tokenField.visible = editingToken;
     }
 
-    private TextFieldWidget field(int x, int y, int w, int max, String value) {
-        TextFieldWidget f = new TextFieldWidget(textRenderer, x + 5, y + 3, w - 10, 10, Text.empty());
-        f.setDrawsBackground(false);
+    private EditBox field(int x, int y, int w, int max, String value) {
+        EditBox f = new EditBox(font, x + 5, y + 3, w - 10, 10, Component.empty());
+        f.setBordered(false);
         f.setMaxLength(max);
-        f.setText(value);
-        f.setEditableColor(Ui.TEXT);
-        addDrawableChild(f);
+        f.setValue(value);
+        f.setTextColor(Ui.TEXT);
+        addRenderableWidget(f);
         return f;
     }
 
-    @Override public boolean shouldPause() { return false; }
+    @Override public boolean isPauseScreen() { return false; }
 
     @Override
     public void removed() {
@@ -79,7 +80,7 @@ public final class GiveawayScreen extends Screen {
     // ------------------------------------------------------------------ render
 
     @Override
-    public void renderBackground(DrawContext c, int mx, int my, float delta) {
+    public void extractBackground(GuiGraphicsExtractor c, int mx, int my, float delta) {
         btns.clear();
         c.fill(0, 0, width, height, 0x88000000);
         int acc = Ui.accent();
@@ -89,7 +90,7 @@ public final class GiveawayScreen extends Screen {
         // header
         Ui.round(c, px + 12, py + 10, 4, 10, 2, acc);
         Ui.scaled(c, "Flop", px + 21, py + 10, 1.15f, acc, false);
-        Ui.scaled(c, "Giveaway", px + 21 + textRenderer.getWidth("Flop") * 1.15f + 4, py + 10, 1.15f, Ui.TEXT, false);
+        Ui.scaled(c, "Giveaway", px + 21 + font.width("Flop") * 1.15f + 4, py + 10, 1.15f, Ui.TEXT, false);
         int sx = px + pw - 12 - Config.ACCENTS.length * 12;
         for (int i = 0; i < Config.ACCENTS.length; i++) {
             int col = Config.ACCENTS[i];
@@ -100,7 +101,7 @@ public final class GiveawayScreen extends Screen {
         }
         String hudLbl = "HUD";
         int hx = sx - 34;
-        Ui.text(c, hudLbl, hx - textRenderer.getWidth(hudLbl) + 0, py + 12, Ui.MUTED);
+        Ui.text(c, hudLbl, hx - font.width(hudLbl) + 0, py + 12, Ui.MUTED);
         Ui.toggle(c, hx + 4, py + 11, Config.get().showHud);
         btns.add(new Btn(hx - 20, py + 9, 44, 14, () -> Config.get().showHud = !Config.get().showHud));
 
@@ -109,13 +110,17 @@ public final class GiveawayScreen extends Screen {
         drawEntries(c, mx, my);
     }
 
-    private void drawSetup(DrawContext c, int mx, int my) {
+    private void drawSetup(GuiGraphicsExtractor c, int mx, int my) {
         Config cfg = Config.get();
         boolean locked = Giveaway.state == Giveaway.State.RUNNING || Giveaway.state == Giveaway.State.DRAWING;
         int x = lx, y = c1y, ix = lx + 10, iw = lw - 20;
         Ui.card(c, x, y, lw, C1H, 9, Ui.CARD, Ui.LINE);
-        Ui.text(c, "GIVEAWAY", ix, y + 8, Ui.FAINT);
-        if (locked) Ui.right(c, "locked while live", ix + iw, y + 8, Ui.FAINT);
+        Ui.text(c, cfg.raffle ? "RAFFLE" : "GIVEAWAY", ix, y + 8, Ui.FAINT);
+        // mode switch: Timer | Raffle
+        int mw = 40, mx0 = ix + iw - mw * 2 - 2;
+        chip(c, mx0, y + 4, mw, "Timer", !cfg.raffle, mx, my, !locked, () -> cfg.raffle = false);
+        chip(c, mx0 + mw + 2, y + 4, mw, "Raffle", cfg.raffle, mx, my, !locked, () -> cfg.raffle = true);
+        if (locked) Ui.right(c, "locked", mx0 - 6, y + 8, Ui.FAINT);
 
         // prize
         Ui.text(c, "Prize", ix, y + 23, Ui.MUTED);
@@ -126,6 +131,10 @@ public final class GiveawayScreen extends Screen {
         int ry = y + 39;
         Ui.text(c, "Duration", ix, ry + 3, Ui.MUTED);
         int bx = ix + 52;
+        if (cfg.raffle) {
+            Ui.round(c, bx, ry, ix + iw - bx, 14, 5, 0x14FFFFFF);
+            Ui.text(c, "No timer · press Roll to draw", bx + 6, ry + 3, Ui.FAINT);
+        } else {
         small(c, bx, ry, 14, "-", mx, my, !locked, () -> cfg.durationSec = Math.max(30, cfg.durationSec - (cfg.durationSec > 120 ? 60 : 30)));
         Ui.center(c, Ui.time(cfg.durationSec * 1000L), bx + 14 + 17, ry + 3, Ui.TEXT);
         small(c, bx + 48, ry, 14, "+", mx, my, !locked, () -> cfg.durationSec = Math.min(3600, cfg.durationSec + (cfg.durationSec >= 120 ? 60 : 30)));
@@ -135,6 +144,7 @@ public final class GiveawayScreen extends Screen {
             boolean sel = cfg.durationSec == sec;
             chip(c, chipX + i * (chipW + 2), ry, chipW, (sec / 60) + "m", sel, mx, my, !locked, () -> cfg.durationSec = sec);
         }
+        }
 
         // winners + subs only
         ry = y + 57;
@@ -142,31 +152,35 @@ public final class GiveawayScreen extends Screen {
         small(c, bx, ry, 14, "-", mx, my, !locked, () -> cfg.winners = Math.max(1, cfg.winners - 1));
         Ui.center(c, String.valueOf(cfg.winners), bx + 14 + 17, ry + 3, Ui.TEXT);
         small(c, bx + 48, ry, 14, "+", mx, my, !locked, () -> cfg.winners = Math.min(20, cfg.winners + 1));
-        Ui.text(c, "Subs only", ix + iw - 18 - 6 - textRenderer.getWidth("Subs only"), ry + 3, Ui.MUTED);
+        Ui.text(c, "Subs only", ix + iw - 18 - 6 - font.width("Subs only"), ry + 3, Ui.MUTED);
         Ui.toggle(c, ix + iw - 18, ry + 2, cfg.subsOnly);
         btns.add(new Btn(ix + iw - 80, ry, 80, 14, () -> cfg.subsOnly = !cfg.subsOnly));
 
         // hint
         Ui.text(c, "Chat", ix, y + 78, Ui.FAINT);
-        int hx = ix + textRenderer.getWidth("Chat ");
+        int hx = ix + font.width("Chat ");
         Ui.text(c, "!flop", hx, y + 78, Ui.accent());
-        Ui.text(c, "to enter · or !flop <IGN>", hx + textRenderer.getWidth("!flop "), y + 78, Ui.FAINT);
+        Ui.text(c, "to enter · or !flop <IGN>", hx + font.width("!flop "), y + 78, Ui.FAINT);
 
         // main action
         int by = y + 92, bh = 18;
         switch (Giveaway.state) {
-            case IDLE -> big(c, ix, by, iw, bh, "Start giveaway  ·  " + Ui.time(cfg.durationSec * 1000L), true, mx, my, this::startGiveaway);
+            case IDLE -> big(c, ix, by, iw, bh, cfg.raffle ? "Open raffle" : "Start giveaway  ·  " + Ui.time(cfg.durationSec * 1000L),
+                    true, mx, my, this::startGiveaway);
             case RUNNING -> {
                 int half = (iw - 4) / 2;
-                big(c, ix, by, half, bh, "End now  " + Ui.time(Giveaway.endAt - System.currentTimeMillis()), true, mx, my, Giveaway::endNow);
+                String endLabel = Giveaway.raffle
+                        ? "Roll  ·  " + Giveaway.entries.size() + (Giveaway.entries.size() == 1 ? " entry" : " entries")
+                        : "End now  " + Ui.time(Giveaway.endAt - System.currentTimeMillis());
+                big(c, ix, by, half, bh, endLabel, true, mx, my, Giveaway::endNow);
                 big(c, ix + half + 4, by, iw - half - 4, bh, "Cancel", false, mx, my, Giveaway::cancel);
             }
-            case DRAWING -> big(c, ix, by, iw, bh, "Open wheel", true, mx, my, () -> client.setScreen(new WheelScreen()));
+            case DRAWING -> big(c, ix, by, iw, bh, "Open wheel", true, mx, my, () -> minecraft.gui.setScreen(new WheelScreen()));
             case DONE -> {
                 int half = (iw - 4) / 2;
-                big(c, ix, by, half, bh, "New giveaway", true, mx, my, this::startGiveaway);
+                big(c, ix, by, half, bh, cfg.raffle ? "New raffle" : "New giveaway", true, mx, my, this::startGiveaway);
                 big(c, ix + half + 4, by, iw - half - 4, bh, "Winners", false, mx, my, () -> {
-                    if (Giveaway.draw != null) client.setScreen(new WheelScreen());
+                    if (Giveaway.draw != null) minecraft.gui.setScreen(new WheelScreen());
                 });
             }
         }
@@ -182,7 +196,7 @@ public final class GiveawayScreen extends Screen {
         Giveaway.start();
     }
 
-    private void drawConnections(DrawContext c, int mx, int my) {
+    private void drawConnections(GuiGraphicsExtractor c, int mx, int my) {
         Config cfg = Config.get();
         int x = lx, y = c2y, ix = lx + 10, iw = lw - 20;
         int h = Math.min(C2H, py + ph - 10 - y);
@@ -197,7 +211,7 @@ public final class GiveawayScreen extends Screen {
         fieldBox(c, channelField, ix + 64, row, iw - 64 - 62);
         boolean twOn = tw.isWanted();
         big(c, ix + iw - 58, row, 58, 14, twOn ? "Disconnect" : "Connect", !twOn, mx, my, () -> {
-            if (tw.isWanted()) tw.stop(); else { tw.connect(channelField.getText()); Config.save(); }
+            if (tw.isWanted()) tw.stop(); else { tw.connect(channelField.getValue()); Config.save(); }
         });
         Ui.text(c, Ui.fit(tw.status, iw - 64), ix + 64, row + 17, Ui.FAINT);
 
@@ -238,15 +252,15 @@ public final class GiveawayScreen extends Screen {
         if (v) setFocused(tokenField); else if (getFocused() == tokenField) setFocused(null);
     }
 
-    private void drawEntries(DrawContext c, int mx, int my) {
+    private void drawEntries(GuiGraphicsExtractor c, int mx, int my) {
         int x = rx, y = c1y, h = py + ph - 10 - y, ix = rx + 10, iw = rw - 20;
         Ui.card(c, x, y, rw, h, 9, Ui.CARD, Ui.LINE);
         List<Giveaway.Entry> list = Giveaway.entries;
         Ui.text(c, "ENTRIES", ix, y + 8, Ui.FAINT);
         String n = String.valueOf(list.size());
-        int nw = textRenderer.getWidth(n) + 10;
-        Ui.round(c, ix + textRenderer.getWidth("ENTRIES") + 6, y + 6, nw, 11, 5, Ui.alpha(Ui.accent(), 0.25f));
-        Ui.text(c, n, ix + textRenderer.getWidth("ENTRIES") + 11, y + 8, Ui.accent());
+        int nw = font.width(n) + 10;
+        Ui.round(c, ix + font.width("ENTRIES") + 6, y + 6, nw, 11, 5, Ui.alpha(Ui.accent(), 0.25f));
+        Ui.text(c, n, ix + font.width("ENTRIES") + 11, y + 8, Ui.accent());
 
         // live status pill
         Giveaway.State st = Giveaway.state;
@@ -257,7 +271,7 @@ public final class GiveawayScreen extends Screen {
             case DONE -> "Ended";
         };
         int stCol = st == Giveaway.State.RUNNING ? 0xFFFF5A5A : Ui.MUTED;
-        int stW = textRenderer.getWidth(stText) + 16;
+        int stW = font.width(stText) + 16;
         Ui.round(c, ix + iw - stW, y + 6, stW, 11, 5, Ui.alpha(stCol, 0.18f));
         Ui.dot(c, ix + iw - stW + 4, y + 8, st == Giveaway.State.RUNNING
                 ? Ui.alpha(stCol, (float) (0.6 + 0.4 * Math.sin(System.currentTimeMillis() / 200.0))) : stCol);
@@ -280,7 +294,7 @@ public final class GiveawayScreen extends Screen {
             Ui.text(c, String.valueOf(idx + 1), ix, ry + 3, Ui.FAINT);
             int nx = ix + 20;
             Ui.text(c, e.ign(), nx, ry + 3, Ui.TEXT);
-            int after = nx + textRenderer.getWidth(e.ign()) + 5;
+            int after = nx + font.width(e.ign()) + 5;
             if (e.bedrock()) {
                 Ui.round(c, after, ry + 2, 18, 9, 4, 0x33FFFFFF);
                 Ui.text(c, "BE", after + 4, ry + 3, Ui.MUTED);
@@ -295,7 +309,7 @@ public final class GiveawayScreen extends Screen {
             }
             if (hov && st != Giveaway.State.DRAWING) {
                 Ui.right(c, "remove", ix + iw, ry + 3, 0xFFFF6B6B);
-                btns.add(new Btn(ix + iw - textRenderer.getWidth("remove"), ry, textRenderer.getWidth("remove"), rowH, () -> Giveaway.remove(e)));
+                btns.add(new Btn(ix + iw - font.width("remove"), ry, font.width("remove"), rowH, () -> Giveaway.remove(e)));
             } else {
                 Ui.right(c, Ui.fit(e.viewer(), iw / 3), ix + iw, ry + 3, Ui.FAINT);
             }
@@ -311,11 +325,18 @@ public final class GiveawayScreen extends Screen {
         int by = y + h - 40;
         c.fill(ix, by, ix + iw, by + 1, Ui.LINE);
         long now = System.currentTimeMillis();
-        if (st == Giveaway.State.RUNNING) {
+        if (st == Giveaway.State.RUNNING && Giveaway.raffle) {
+            Ui.text(c, Ui.fit(Giveaway.prize, iw - 60), ix, by + 7, Ui.TEXT);
+            Ui.scaled(c, "OPEN", ix + iw - font.width("OPEN") * 1.5f, by + 5, 1.5f, Ui.accent(), false);
+            Giveaway.FeedItem f = Giveaway.feed.peekFirst();
+            Ui.text(c, f == null ? "" : Ui.fit(f.text(), iw), ix, by + 19, f == null ? Ui.FAINT : f.color());
+            Ui.text(c, Giveaway.winnersWanted + (Giveaway.winnersWanted == 1 ? " winner" : " winners")
+                    + " · press Roll to draw", ix, by + 29, Ui.FAINT);
+        } else if (st == Giveaway.State.RUNNING) {
             long left = Giveaway.endAt - now;
             float p = Math.max(0, Math.min(1, left / (float) Math.max(1, Giveaway.endAt - Giveaway.startAt)));
             Ui.text(c, Ui.fit(Giveaway.prize, iw - 60), ix, by + 7, Ui.TEXT);
-            Ui.scaled(c, Ui.time(left), ix + iw - textRenderer.getWidth(Ui.time(left)) * 1.5f, by + 5, 1.5f, Ui.accent(), false);
+            Ui.scaled(c, Ui.time(left), ix + iw - font.width(Ui.time(left)) * 1.5f, by + 5, 1.5f, Ui.accent(), false);
             Ui.round(c, ix, by + 22, iw, 4, 2, 0x22FFFFFF);
             Ui.round(c, ix, by + 22, Math.max(4, (int) (iw * p)), 4, 2, Ui.accent());
             Ui.text(c, Giveaway.winnersWanted + (Giveaway.winnersWanted == 1 ? " winner" : " winners"), ix, by + 29, Ui.FAINT);
@@ -328,19 +349,19 @@ public final class GiveawayScreen extends Screen {
 
     // ------------------------------------------------------------------ widgets
 
-    private void fieldBox(DrawContext c, TextFieldWidget f, int x, int y, int w) {
+    private void fieldBox(GuiGraphicsExtractor c, EditBox f, int x, int y, int w) {
         boolean focused = f.isFocused();
         Ui.card(c, x, y, w, 14, 5, 0xFF0F1118, focused ? Ui.accent() : 0x26FFFFFF);
     }
 
-    private void small(DrawContext c, int x, int y, int s, String label, int mx, int my, boolean enabled, Runnable r) {
+    private void small(GuiGraphicsExtractor c, int x, int y, int s, String label, int mx, int my, boolean enabled, Runnable r) {
         boolean hov = enabled && mx >= x && mx < x + s && my >= y && my < y + s;
         Ui.round(c, x, y, s, s, 5, hov ? 0x33FFFFFF : 0x1AFFFFFF);
         Ui.center(c, label, x + s / 2 + 1, y + 3, enabled ? Ui.TEXT : Ui.FAINT);
         if (enabled) btns.add(new Btn(x, y, s, s, r));
     }
 
-    private void chip(DrawContext c, int x, int y, int w, String label, boolean sel, int mx, int my, boolean enabled, Runnable r) {
+    private void chip(GuiGraphicsExtractor c, int x, int y, int w, String label, boolean sel, int mx, int my, boolean enabled, Runnable r) {
         boolean hov = enabled && mx >= x && mx < x + w && my >= y && my < y + 14;
         int bg = sel ? Ui.alpha(Ui.accent(), 0.3f) : hov ? 0x33FFFFFF : 0x1AFFFFFF;
         Ui.round(c, x, y, w, 14, 5, bg);
@@ -348,7 +369,7 @@ public final class GiveawayScreen extends Screen {
         if (enabled) btns.add(new Btn(x, y, w, 14, r));
     }
 
-    private void big(DrawContext c, int x, int y, int w, int h, String label, boolean primary, int mx, int my, Runnable r) {
+    private void big(GuiGraphicsExtractor c, int x, int y, int w, int h, String label, boolean primary, int mx, int my, Runnable r) {
         boolean hov = mx >= x && mx < x + w && my >= y && my < y + h;
         int acc = Ui.accent();
         int bg = primary ? (hov ? Ui.mix(acc, 0xFFFFFFFF, 0.18f) : acc) : (hov ? 0x33FFFFFF : 0x1AFFFFFF);
@@ -360,10 +381,10 @@ public final class GiveawayScreen extends Screen {
     // ------------------------------------------------------------------ input
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (super.mouseClicked(click, doubled)) return true;
         setFocused(null);
-        if (click.button() == 0) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             for (int i = btns.size() - 1; i >= 0; i--) {
                 Btn b = btns.get(i);
                 if (b.hit(click.x(), click.y())) {
