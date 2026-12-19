@@ -14,7 +14,11 @@ jobs:
       - run: chmod +x gradlew
       - name: Probe API
         if: hashFiles('tools/probe.sh') != ''
-        run: ./gradlew --no-daemon dependencies -q > /dev/null 2>&1; ./gradlew --no-daemon compileJava -q > /dev/null 2>&1; bash tools/probe.sh
+        run: |
+          set +e
+          ./gradlew --no-daemon compileJava 2>&1 | grep -E "error:|FAIL|What went wrong|Could not" | head -20
+          bash tools/probe.sh
+          exit 0
       - run: ./gradlew build --no-daemon
       - uses: actions/upload-artifact@v4
         with:
