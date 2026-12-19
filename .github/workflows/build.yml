@@ -10,15 +10,18 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - run: chmod +x gradlew
+      - name: Probe API
+        if: hashFiles('tools/probe.sh') != ''
+        run: ./gradlew --no-daemon dependencies -q > /dev/null 2>&1; ./gradlew --no-daemon compileJava -q > /dev/null 2>&1; bash tools/probe.sh
       - run: ./gradlew build --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: flop-twitch-giveaway
+          name: flop-twitch-giveaway-26.3
           path: build/libs/*.jar
       - name: Publish release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/mc-26.3'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-${{ github.run_number }}" build/libs/*.jar --title "Flop Twitch Giveaway build ${{ github.run_number }}" --notes "Drop the jar in your mods folder with Fabric API (1.21.11)." --latest
+        run: gh release create "26.3-build-${{ github.run_number }}" build/libs/*.jar --target mc-26.3 --title "Flop Twitch Giveaway 26.3 build ${{ github.run_number }}" --notes "Minecraft 26.3. Drop the jar in your mods folder with Fabric API." --latest=false
