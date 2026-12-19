@@ -22,7 +22,7 @@ public final class FlopGiveaway implements ClientModInitializer {
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
         openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.flopgiveaway.open", InputConstants.Type.KEYSYM, InputConstants.KEY_O, category));
+                "key.flopgiveaway.open", InputConstants.KEY_O, category));
 
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(MOD_ID, "countdown"), Hud::render);
